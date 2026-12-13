@@ -1,0 +1,983 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="dark" />
+<meta name="theme-color" content="#0b0e13" />
+<meta name="description" content="RAG 智能助理 — 直接提問，或上傳 PDF/TXT/MD/JSON 作為知識庫進行精準問答" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20100%20100'%3E%3Ctext%20y='.9em'%20font-size='90'%3E%F0%9F%A7%A0%3C/text%3E%3C/svg%3E" />
+<title>RAG 智能助理</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<style>
+:root{
+--bg:#0a0c10; --bg2:#0b0e13; --panel:#0f1218; --panel2:#12161e; --panel3:#161b24;
+--border:#1e2530; --border2:#232c3a;
+--text:#eef2f7; --muted:#8b96a5; --muted2:#6b7686;
+--cyan:#00cfff; --cyan2:#00d4ff; --cyan-dim:rgba(0,207,255,.12);
+--user:#12202e;
+--radius:14px;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--text);font-family:"Noto Sans TC",system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden;padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))}
+button,[role="button"],select,input,textarea{font-family:inherit}
+button{min-height:36px;cursor:pointer}
+::-webkit-scrollbar{width:8px;height:8px}::-webkit-scrollbar-thumb{background:#232c3a;border-radius:99px}::-webkit-scrollbar-track{background:transparent}
+
+.app{display:flex;flex-direction:column;height:100dvh}
+/* ===== TOP BAR ===== */
+.topbar{height:52px;flex:0 0 52px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 14px;background:var(--bg2);border-bottom:1px solid var(--border);position:relative;z-index:30}
+.top-left{display:flex;align-items:center;gap:8px;min-width:0}
+.html-badge{display:inline-flex;align-items:center;gap:6px;background:#1a2230;border:1px solid var(--border2);color:#fff;font-weight:800;font-size:11px;letter-spacing:.04em;padding:5px 9px;border-radius:8px;white-space:nowrap}
+.html-badge i{width:18px;height:18px;border-radius:5px;background:#e34f26;color:#fff;display:grid;place-items:center;font-style:normal;font-size:10px;font-weight:900}
+.mode-pill{display:inline-flex;align-items:center;gap:7px;background:#171d28;border:1px solid var(--border2);border-radius:999px;padding:7px 13px;font-size:13px;color:#dbe4ef;white-space:nowrap;min-height:36px}
+.pdot{width:7px;height:7px;border-radius:50%;background:#7d8aa0;flex:0 0 7px}
+.pdot-on{background:var(--cyan)!important;box-shadow:0 0 8px var(--cyan)}
+.model-pill{position:absolute;left:50%;transform:translateX(-50%);display:inline-flex;align-items:center;gap:7px;background:rgba(0,207,255,.06);border:1px solid rgba(0,207,255,.35);color:var(--cyan);border-radius:8px;padding:6px 12px;font-family:"JetBrains Mono",monospace;font-size:12.5px;white-space:nowrap;min-height:36px}
+.model-pill:hover{background:rgba(0,207,255,.12)}
+.top-actions{display:flex;align-items:center;gap:4px;margin-left:auto}
+.icon-btn{width:38px;height:38px;min-height:38px;border:0;background:transparent;color:#9aa7b8;border-radius:9px;display:grid;place-items:center;font-size:17px}
+.icon-btn:hover{background:#171d28;color:#fff}
+.install-btn{display:inline-flex;align-items:center;gap:6px;background:var(--cyan);color:#031018;border:0;border-radius:9px;padding:8px 12px;font-weight:800;font-size:13px;white-space:nowrap}
+.install-btn:hover{filter:brightness(1.08)}
+
+.body{flex:1;display:flex;min-height:0}
+/* ===== SIDEBAR ===== */
+.sidebar{width:278px;flex:0 0 278px;background:var(--panel);border-right:1px solid var(--border);display:flex;flex-direction:column;min-height:0}
+.side-head{height:56px;display:flex;align-items:center;justify-content:space-between;padding:0 16px;border-bottom:1px solid var(--border)}
+.logo{display:flex;align-items:center;gap:9px;font-weight:900;font-size:16px;letter-spacing:.02em}
+.brain-ic{font-size:20px;filter:drop-shadow(0 0 8px rgba(0,207,255,.7))}
+.logo small{display:block;font-size:10px;color:var(--muted);font-weight:500;letter-spacing:.08em}
+.collapse-btn{background:transparent;border:0;color:#8b96a5;font-size:18px;width:36px;height:36px}
+.side-scroll{flex:1;overflow-y:auto;padding:16px}
+.dropzone{border:1.5px dashed #2a3648;border-radius:12px;padding:22px 12px;text-align:center;background:rgba(255,255,255,.012);transition:.15s;cursor:pointer}
+.dropzone:hover,.dropzone.drag{border-color:var(--cyan);background:var(--cyan-dim)}
+.dz-cloud{font-size:28px;line-height:1}
+.dropzone b{display:block;margin-top:8px;font-size:14px}
+.dropzone span{display:block;margin-top:5px;color:var(--muted);font-size:11.5px;letter-spacing:.06em}
+.side-label{display:flex;justify-content:space-between;align-items:center;margin:20px 0 8px;font-size:12.5px;color:#c6d0dd;font-weight:700}
+.kb-count{background:#1c2533;border:1px solid var(--border2);min-width:22px;height:20px;border-radius:6px;display:grid;place-items:center;font-size:11px;padding:0 6px}
+.empty-note{color:var(--muted);font-size:12.5px;line-height:1.6}
+.file-item{display:flex;gap:9px;align-items:flex-start;background:var(--panel2);border:1px solid var(--border);border-radius:10px;padding:10px;margin-bottom:8px}
+.fi-ic{font-size:18px}
+.fi-main{flex:1;min-width:0}
+.fi-name{font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fi-sub{font-size:11px;color:var(--muted);margin-top:2px}
+.file-item button{background:transparent;border:0;color:#7d8aa0;width:32px;height:32px;min-height:32px;font-size:15px;border-radius:7px}
+.file-item button:hover{color:#ff7b7b;background:rgba(255,255,255,.05)}
+.stats{border-top:1px solid var(--border);padding-top:6px}
+.stat-row{display:flex;justify-content:space-between;padding:7px 0;font-size:13px;color:#c6d0dd}
+.stat-row b{color:var(--cyan);font-family:"JetBrains Mono",monospace;font-size:13px}
+.side-foot{padding:12px 16px;border-top:1px solid var(--border);display:grid;gap:8px}
+.side-foot button{border-radius:9px;border:1px solid var(--border2);background:#151b26;color:#dbe4ef;padding:9px 10px;font-size:13px;font-weight:700}
+.side-foot button.primary{background:var(--cyan);color:#031018;border-color:transparent}
+.api-status{font-size:11.5px;color:var(--muted);line-height:1.5}
+.api-status.ok{color:#4ade80}.api-status.no{color:#fbbf24}
+
+/* ===== MAIN ===== */
+.main{flex:1;display:flex;flex-direction:column;min-width:0;background:radial-gradient(700px 320px at 50% -60px,rgba(0,207,255,.055),transparent 65%),var(--bg)}
+.chat-scroll{flex:1;overflow-y:auto;padding:28px 18px 10px}
+.welcome{max-width:860px;margin:0 auto;text-align:center;padding-top:8px}
+.hero-icon{width:72px;height:72px;margin:0 auto 16px;border-radius:18px;border:1.5px solid rgba(0,207,255,.55);background:rgba(0,207,255,.05);display:grid;place-items:center;font-size:34px;box-shadow:0 0 34px rgba(0,207,255,.22),inset 0 0 22px rgba(0,207,255,.08)}
+.welcome h1{font-size:30px;margin:0 0 8px;font-weight:900;letter-spacing:.02em}
+.welcome p.sub{color:var(--muted);font-size:14.5px;margin:0 0 26px}
+.mode-cards{display:grid;grid-template-columns:1fr 1fr;background:var(--panel2);border:1px solid var(--border);border-radius:16px;overflow:hidden;text-align:center;margin-bottom:14px}
+.mode-card{padding:22px 18px 20px}
+.mode-card+.mode-card{border-left:1px solid var(--border)}
+.mc-ic{font-size:24px}
+.mode-card h3{margin:8px 0 7px;font-size:15px}
+.mode-card p{margin:0;color:var(--muted);font-size:12.8px;line-height:1.65}
+.feat-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:18px}
+.feat{background:var(--panel2);border:1px solid var(--border);border-radius:12px;padding:16px 8px 13px;text-align:center;transition:.15s;cursor:default}
+.feat:hover{border-color:rgba(0,207,255,.6)}
+.ft-ic{font-size:19px;color:var(--cyan)}
+.feat div:last-child{font-size:12.5px;color:#c6d0dd;margin-top:7px;font-weight:600}
+.chips{display:flex;flex-wrap:wrap;gap:9px;justify-content:center}
+.chip{background:#141a24;border:1px solid var(--border2);color:#d7e0ec;border-radius:999px;padding:9px 15px;font-size:13px;min-height:38px}
+.chip:hover{border-color:var(--cyan);color:#fff}
+
+.messages{max-width:860px;margin:0 auto;display:none}
+.messages.show{display:block}
+.msg{display:flex;gap:12px;margin-bottom:22px;align-items:flex-start}
+.avatar{width:34px;height:34px;flex:0 0 34px;border-radius:10px;display:grid;place-items:center;font-size:16px;border:1px solid var(--border2);background:#18202d}
+.msg.user{flex-direction:row-reverse}
+.avatar-user{background:rgba(0,207,255,.12);border-color:rgba(0,207,255,.35)}
+.bubble{max-width:78%;background:var(--panel2);border:1px solid var(--border);border-radius:14px;padding:13px 15px;font-size:14.5px;line-height:1.75;white-space:pre-wrap;word-break:break-word}
+.bubble-user{background:var(--user);border-color:#1d3448}
+.src-box{margin-top:10px;border-top:1px dashed #2a3648;padding-top:8px;font-size:12px;color:var(--muted)}
+.src-box b{color:var(--cyan)}
+.typing{display:inline-flex;gap:5px;padding:4px 0}
+.typing i{width:7px;height:7px;border-radius:50%;background:var(--cyan);animation:bl 1s infinite}
+.typing i:nth-child(2){animation-delay:.15s}.typing i:nth-child(3){animation-delay:.3s}
+@keyframes bl{0%,100%{opacity:.25}50%{opacity:1}}
+
+.composer-wrap{padding:10px 18px 16px;background:linear-gradient(transparent,var(--bg) 30%)}
+.composer{max-width:860px;margin:0 auto;background:#141a24;border:1px solid var(--border2);border-radius:14px;display:flex;align-items:flex-end;gap:8px;padding:8px 8px 8px 16px}
+.composer:focus-within{border-color:rgba(0,207,255,.55)}
+.composer textarea{flex:1;background:transparent;border:0;outline:0;color:#fff;resize:none;font-size:14.5px;line-height:1.5;max-height:120px;padding:9px 0;min-height:38px}
+.composer textarea::placeholder{color:#5f6b7d}
+.char-count{font-size:11px;color:#5f6b7d;font-family:"JetBrains Mono",monospace;padding-bottom:12px;white-space:nowrap}
+.send-btn{width:42px;height:42px;min-height:42px;flex:0 0 42px;border:0;border-radius:10px;background:var(--cyan);color:#031018;font-size:17px;display:grid;place-items:center}
+.send-btn:disabled{opacity:.45;cursor:not-allowed}
+.hint{max-width:860px;margin:8px auto 0;text-align:center;color:#556173;font-size:11.5px}
+
+/* ===== MODAL ===== */
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.68);backdrop-filter:blur(3px);display:none;place-items:center;z-index:60;padding:16px}
+.overlay.open{display:grid}
+.modal{width:min(560px,100%);max-height:92dvh;overflow-y:auto;background:#11161f;border:1px solid var(--border2);border-radius:16px;padding:22px}
+.modal h2{margin:0 0 4px;font-size:19px}
+.mdesc{color:var(--muted);font-size:13px;line-height:1.65;margin:0 0 16px}
+.field{margin-bottom:14px}
+.field label{display:block;font-size:13px;font-weight:700;margin-bottom:7px}
+.field input,.field select{width:100%;background:#0c1017;border:1px solid var(--border2);border-radius:10px;color:#fff;padding:11px 12px;font-size:14px;min-height:44px;outline:0}
+.field input:focus,.field select:focus{border-color:var(--cyan)}
+.field small{display:block;color:var(--muted);font-size:11.5px;margin-top:6px;line-height:1.55}
+.field small a{color:var(--cyan)}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.modal-actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:18px}
+.modal-actions button{flex:1;border-radius:10px;padding:11px;font-weight:800;font-size:14px;border:1px solid var(--border2);background:#18202d;color:#fff;min-height:44px}
+.btn-save{background:var(--cyan)!important;color:#031018!important;border-color:transparent!important}
+.btn-danger{color:#ff8a8a!important}
+.toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%) translateY(16px);background:#182230;border:1px solid rgba(0,207,255,.4);color:#fff;padding:11px 16px;border-radius:11px;font-size:13.5px;opacity:0;pointer-events:none;transition:.2s;z-index:80;max-width:92vw;text-align:center}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.scrim{display:none}
+
+/* ===== SLASH SKILL MENU ===== */
+.composer-wrap{position:relative}
+.slash-menu{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(100% - 6px);width:min(860px,calc(100% - 36px));background:#131926;border:1px solid rgba(0,207,255,.4);border-radius:14px;box-shadow:0 18px 50px rgba(0,0,0,.6);overflow:hidden;display:none;z-index:45;text-align:left}
+.slash-menu.open{display:block}
+.sm-head{padding:10px 14px 6px;font-size:11.5px;color:var(--muted);letter-spacing:.06em}
+.sm-list{max-height:300px;overflow-y:auto;padding:0 6px 6px}
+.sm-item{display:flex;gap:11px;align-items:flex-start;width:100%;background:transparent;border:0;border-radius:10px;padding:10px 10px;color:#e7eef7;text-align:left;min-height:44px}
+.sm-item:hover,.sm-item.sel{background:rgba(0,207,255,.12)}
+.sm-ic{width:32px;height:32px;flex:0 0 32px;border-radius:9px;background:rgba(0,207,255,.12);border:1px solid rgba(0,207,255,.3);display:grid;place-items:center;font-size:15px}
+.sm-item.create .sm-ic{background:var(--cyan);color:#031018;border-color:transparent;font-weight:900}
+.sm-main{flex:1;min-width:0}
+.sm-name{font-size:14px;font-weight:800;font-family:"JetBrains Mono",monospace}
+.sm-desc{font-size:12px;color:var(--muted);margin-top:2px;line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sm-empty{padding:14px;color:var(--muted);font-size:13px}
+.active-skill{max-width:860px;margin:0 auto 8px;display:none;align-items:center;gap:8px;background:rgba(0,207,255,.08);border:1px solid rgba(0,207,255,.35);border-radius:10px;padding:7px 11px;font-size:12.5px;color:#cfeeff}
+.active-skill.show{display:flex}
+.active-skill b{font-family:"JetBrains Mono",monospace;color:var(--cyan)}
+.active-skill span{flex:1;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.active-skill button{background:transparent;border:0;color:#9aa7b8;font-size:15px;width:30px;height:30px;min-height:30px}
+
+/* ===== CODE BLOCKS IN CHAT ===== */
+.code-block{margin:10px 0;border:1px solid var(--border2);border-radius:11px;overflow:hidden;background:#0a0e14;text-align:left}
+.cb-head{display:flex;align-items:center;gap:8px;background:#131926;padding:6px 8px 6px 12px;font-size:11.5px;color:var(--muted)}
+.cb-head b{font-family:"JetBrains Mono",monospace;color:var(--cyan);font-weight:700}
+.cb-head .sp{flex:1}
+.cb-head button{background:#1a2230;border:1px solid var(--border2);color:#dbe4ef;border-radius:7px;padding:5px 10px;font-size:11.5px;min-height:30px;font-weight:700}
+.cb-head button:hover{border-color:var(--cyan);color:#fff}
+.code-block pre{margin:0;padding:12px 14px;overflow-x:auto;font-family:"JetBrains Mono",monospace;font-size:12.5px;line-height:1.65;color:#d7e6f5;white-space:pre}
+
+/* ===== CODE STUDIO（左右雙視窗） ===== */
+.code-studio{width:50%;flex:0 0 50%;display:none;flex-direction:column;min-width:0;background:var(--panel);border-left:1px solid var(--border)}
+body.code-on .code-studio{display:flex}
+.cs-head{height:48px;flex:0 0 48px;display:flex;align-items:center;gap:8px;padding:0 12px;border-bottom:1px solid var(--border)}
+.cs-head b{font-size:13.5px}
+.cs-tabs{display:flex;gap:6px;margin-left:6px}
+.cs-tab{background:#171d28;border:1px solid var(--border2);color:#c6d0dd;border-radius:8px;padding:6px 12px;font-size:12.5px;font-weight:700;min-height:32px}
+.cs-tab.on{background:rgba(0,207,255,.14);border-color:rgba(0,207,255,.5);color:var(--cyan)}
+.cs-head .sp{flex:1}
+.cs-btn{background:#171d28;border:1px solid var(--border2);color:#dbe4ef;border-radius:8px;padding:6px 11px;font-size:12.5px;font-weight:700;min-height:32px;white-space:nowrap}
+.cs-btn.primary{background:var(--cyan);color:#031018;border-color:transparent}
+.cs-body{flex:1;display:flex;flex-direction:column;min-height:0}
+.cs-pane{flex:1;display:flex;flex-direction:column;min-height:0}
+.cs-pane.hide{display:none}
+#codeEditor{flex:1;width:100%;background:#0a0e14;color:#d7e6f5;border:0;outline:0;resize:none;padding:14px;font-family:"JetBrains Mono",monospace;font-size:13px;line-height:1.65;tab-size:2}
+#previewFrame{flex:1;width:100%;border:0;background:#fff}
+.cs-note{padding:7px 12px;font-size:11.5px;color:var(--muted);border-top:1px solid var(--border)}
+.top-toggle.on{background:rgba(0,207,255,.16)!important;color:var(--cyan)!important}
+
+/* ===== SKILL MODAL ===== */
+.field textarea{width:100%;background:#0c1017;border:1px solid var(--border2);border-radius:10px;color:#fff;padding:11px 12px;font-size:14px;outline:0;resize:vertical;line-height:1.6;font-family:inherit}
+.field textarea:focus{border-color:var(--cyan)}
+.field textarea.mono{font-family:"JetBrains Mono",monospace;font-size:12.5px}
+.skill-list{display:grid;gap:8px;margin-top:4px}
+.skill-row{display:flex;gap:10px;align-items:flex-start;background:var(--panel2);border:1px solid var(--border);border-radius:10px;padding:10px 12px}
+.skill-row .sm-main{min-width:0}
+.skill-row button{background:transparent;border:1px solid var(--border2);color:#dbe4ef;border-radius:8px;padding:5px 10px;font-size:12px;min-height:32px;font-weight:700;flex:0 0 auto}
+.skill-row button.del{color:#ff8a8a;border-color:rgba(255,138,138,.4)}
+@media (max-width:860px){
+body.code-on .code-studio{position:fixed;inset:52px 0 0;z-index:55;width:100%;flex:none}
+}
+.menu-btn{display:none}
+
+@media (max-width:860px){
+.model-pill{display:none}
+.html-badge{padding:5px 7px;font-size:10px}
+.menu-btn{display:grid}
+.sidebar{position:fixed;inset:52px auto 0 0;z-index:50;display:none;box-shadow:20px 0 50px rgba(0,0,0,.5)}
+.sidebar.open{display:flex}
+.scrim{display:block;position:fixed;inset:52px 0 0;background:rgba(0,0,0,.55);z-index:40;opacity:0;pointer-events:none;transition:.2s}
+.scrim.show{opacity:1;pointer-events:auto}
+.feat-grid{grid-template-columns:1fr 1fr}
+.mode-cards{grid-template-columns:1fr}
+.mode-card+.mode-card{border-left:0;border-top:1px solid var(--border)}
+.welcome h1{font-size:25px}
+.bubble{max-width:86%}
+.ib-txt{display:none!important}
+}
+@media (max-width:560px){
+.mode-pill{display:none}
+.html-badge i{width:16px;height:16px}
+.install-btn{padding:8px 10px}
+}
+</style>
+</head>
+<body>
+<div class="app">
+<!-- TOP BAR：左上角就是 HTML 應用標記 -->
+<header class="topbar">
+<div class="top-left">
+<button class="icon-btn menu-btn" id="menuBtn" aria-label="開啟知識庫選單">☰</button>
+<span class="html-badge"><i>‹/›</i> HTML 應用程式</span>
+<span class="mode-pill" id="modePill"><span class="pdot" id="modeDot"></span><span id="modeText">💬 直接對話模式</span></span>
+</div>
+<button class="model-pill" id="modelPill" title="點擊更換模型 / 設定 API">⚙ <span id="modelName">llama-3.3-70b-versatile</span></button>
+<div class="top-actions">
+<button class="icon-btn top-toggle" id="codeModeBtn" title="程式模式：左邊寫程式、右邊即時預覽" style="width:auto;padding:0 10px;font-size:13px;font-weight:800">💻 <span class="ib-txt">程式預覽</span></button>
+<button class="icon-btn" id="skillBtn" title="我的 SKILL（或在輸入框按 /）" style="width:auto;padding:0 10px;font-size:13px;font-weight:800">⚡ <span class="ib-txt">SKILL</span></button>
+<button class="install-btn" id="installBtn">⬇ <span class="ib-txt">下載成應用程式</span></button>
+<button class="icon-btn" id="clearBtn" title="清除對話">🧹</button>
+<button class="icon-btn" id="downloadHtmlBtn" title="下載 HTML 檔案">💾</button>
+<button class="icon-btn" id="settingsBtn" title="API 設定">⚙️</button>
+</div>
+</header>
+
+<div class="body">
+<div class="scrim" id="scrim"></div>
+<!-- SIDEBAR -->
+<aside class="sidebar" id="sidebar">
+<div class="side-head">
+<div class="logo"><span class="brain-ic">🧠</span><span>RAG 智能<small>HTML APP · 左上角標記</small></span></div>
+<button class="collapse-btn" id="collapseBtn" aria-label="收合">«</button>
+</div>
+<div class="side-scroll">
+<div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="上傳文件">
+<div class="dz-cloud">☁️⬆️</div>
+<b>拖放檔案或點擊上傳</b>
+<span>支援 PDF · TXT · MD · JSON</span>
+<input type="file" id="fileInput" hidden multiple accept=".pdf,.txt,.md,.json,application/pdf,text/plain,application/json">
+</div>
+
+<div class="side-label">知識庫文件 <span class="kb-count" id="fileCount">0</span></div>
+<div id="fileList"><div class="empty-note" id="emptyNote">尚未上傳任何文件，目前為直接對話模式</div></div>
+
+<div class="side-label">知識庫統計</div>
+<div class="stats">
+<div class="stat-row"><span>文件數</span><b id="statFiles">0</b></div>
+<div class="stat-row"><span>區塊數 (Chunks)</span><b id="statChunks">0</b></div>
+<div class="stat-row"><span>向量數</span><b id="statVectors">0</b></div>
+</div>
+
+<div class="side-label">API 狀態</div>
+<div class="api-status no" id="apiStatus">尚未設定 Groq API Key — 點右上角 ⚙️ 貼上 API，貼一次就會記住，之後打開直接使用。</div>
+</div>
+<div class="side-foot">
+<button class="primary" id="sideSettingsBtn">🔑 貼上 / 設定 API Key</button>
+<button id="sideInstallBtn">📲 下載成應用程式（PWA）</button>
+</div>
+</aside>
+
+<!-- MAIN -->
+<main class="main">
+<div class="chat-scroll" id="chatScroll">
+<section class="welcome" id="welcome">
+<div class="hero-icon">🧠</div>
+<h1>RAG 智能助理</h1>
+<p class="sub">直接提問，或上傳文件作為知識庫進行精準問答</p>
+
+<div class="mode-cards">
+<div class="mode-card">
+<div class="mc-ic">💬</div>
+<h3>直接對話模式</h3>
+<p>無需上傳任何檔案，直接與 AI 對話，回答各種問題</p>
+</div>
+<div class="mode-card">
+<div class="mc-ic">📚</div>
+<h3>知識庫問答模式</h3>
+<p>上傳 PDF/TXT/MD/JSON，AI 優先從文件中找答案，並告知是否有相關內容</p>
+</div>
+</div>
+
+<div class="feat-grid">
+<div class="feat"><div class="ft-ic">📄</div><div>多格式支援</div></div>
+<div class="feat"><div class="ft-ic">✂️</div><div>智能分塊</div></div>
+<div class="feat"><div class="ft-ic">🔍</div><div>向量檢索</div></div>
+<div class="feat"><div class="ft-ic">⚡</div><div>Groq 加速</div></div>
+</div>
+
+<div class="chips" id="chips">
+<button class="chip">幫我寫一個可以預覽的 HTML 小遊戲</button>
+<button class="chip">你能幫我做什麼？</button>
+<button class="chip">請用繁體中文自我介紹</button>
+<button class="chip">幫我寫一段程式碼範例</button>
+<button class="chip">解釋什麼是RAG技術</button>
+<button class="chip">如何提升寫作能力？</button>
+</div>
+</section>
+
+<section class="messages" id="messages"></section>
+</div>
+
+<div class="composer-wrap">
+<div class="slash-menu" id="slashMenu" role="listbox" aria-label="SKILL 選單"></div>
+<div class="active-skill" id="activeSkillBar">⚡ 已啟用 SKILL <b id="activeSkillName"></b><span id="activeSkillDesc"></span><button id="clearSkillBtn" aria-label="停用 SKILL">✕</button></div>
+<div class="composer">
+<textarea id="input" rows="1" maxlength="2000" placeholder="輸入任何問題... 直接與 AI 對話（按 / 叫出 SKILL）"></textarea>
+<span class="char-count"><span id="charCount">0</span>/2000</span>
+<button class="send-btn" id="sendBtn" aria-label="送出">➤</button>
+</div>
+<div class="hint" id="composerHint">Enter 送出 · Shift + Enter 換行 · 按 / 叫出 SKILL · 問程式問題會附程式碼，可一鍵在右邊預覽</div>
+</div>
+</main>
+
+<!-- CODE STUDIO：左邊程式碼、右邊即時預覽 -->
+<aside class="code-studio" id="codeStudio" aria-label="程式預覽工作室">
+<div class="cs-head">
+<b>💻 程式工作室</b>
+<div class="cs-tabs">
+<button class="cs-tab on" id="tabCode">程式碼</button>
+<button class="cs-tab" id="tabPreview">預覽</button>
+</div>
+<span class="sp"></span>
+<button class="cs-btn" id="csCopyBtn">複製</button>
+<button class="cs-btn primary" id="csRunBtn">▶ 執行預覽</button>
+<button class="cs-btn" id="csCloseBtn" aria-label="關閉程式工作室">✕</button>
+</div>
+<div class="cs-body">
+<div class="cs-pane" id="paneCode"><textarea id="codeEditor" spellcheck="false" aria-label="程式碼編輯器"></textarea></div>
+<div class="cs-pane hide" id="panePreview"><iframe id="previewFrame" title="程式預覽" sandbox="allow-scripts allow-modals"></iframe></div>
+<div class="cs-note">左邊改程式碼、按「執行預覽」或切到「預覽」分頁，右邊（手機版為全螢幕切換）就會即時看到結果。AI 回答裡的 HTML 程式碼按「預覽」也會送到這裡。</div>
+</div>
+</aside>
+</div>
+</div>
+
+<!-- SETTINGS MODAL -->
+<div class="overlay" id="settingsOverlay">
+<div class="modal" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+<h2 id="settingsTitle">⚙️ API 設定</h2>
+<p class="mdesc">貼上你的 Groq API Key，按「儲存並記住」後會保存在這台裝置的瀏覽器裡，下次打開直接使用，不用再貼一次。API Key 只會從你的瀏覽器直接送到 Groq，不會經過其他伺服器。模型清單會依你的 Key 實際可用的模型自動更新；萬一選到的模型已被 Groq 下架或你的 Key 沒有權限，送出問題時會自動換成可用模型再重送一次。若出現「Failed to fetch」，通常是 App 內建瀏覽器或網路擋住了連線，可改用一般瀏覽器開啟下載的 HTML 檔案。</p>
+<div class="field">
+<label for="apiKeyInput">Groq API Key</label>
+<input type="password" id="apiKeyInput" placeholder="gsk_..." autocomplete="off" spellcheck="false">
+<small>還沒有 Key？到 <a href="https://console.groq.com/keys" target="_blank" rel="noopener">console.groq.com/keys</a> 免費申請，複製後貼到這裡。</small>
+</div>
+<div class="row2">
+<div class="field">
+<label for="modelSelect">模型</label>
+<select id="modelSelect">
+<option value="llama-3.3-70b-versatile">llama-3.3-70b-versatile</option>
+<option value="llama-3.1-8b-instant">llama-3.1-8b-instant（最快）</option>
+<option value="openai/gpt-oss-120b">openai/gpt-oss-120b</option>
+<option value="openai/gpt-oss-20b">openai/gpt-oss-20b</option>
+<option value="qwen/qwen3-32b">qwen/qwen3-32b</option>
+<option value="meta-llama/llama-4-scout-17b-16e-instruct">llama-4-scout-17b</option>
+</select>
+<small id="modelHint">這是預設清單；貼上 Key 並儲存或按「測試連線」後，會自動改成你的 Key 在 Groq 實際能用的模型。</small>
+</div>
+<div class="field">
+<label for="tempInput">溫度 Temperature（0–1）</label>
+<input type="number" id="tempInput" min="0" max="1" step="0.1" value="0.4">
+</div>
+</div>
+<div class="row2">
+<div class="field">
+<label for="chunkInput">分塊大小（字元）</label>
+<input type="number" id="chunkInput" min="200" max="1500" step="100" value="500">
+</div>
+<div class="field">
+<label for="topkInput">檢索區塊數 Top-K</label>
+<input type="number" id="topkInput" min="1" max="10" step="1" value="4">
+</div>
+</div>
+<div class="modal-actions">
+<button class="btn-save" id="saveSettingsBtn">💾 儲存並記住</button>
+<button id="testApiBtn">🔌 測試連線</button>
+<button class="btn-danger" id="forgetApiBtn">忘記 API Key</button>
+<button id="closeSettingsBtn">關閉</button>
+</div>
+<p class="desc" style="margin-top:14px" id="testResult"></p>
+</div>
+</div>
+
+<!-- INSTALL MODAL -->
+<div class="overlay" id="installOverlay">
+<div class="modal" role="dialog" aria-modal="true">
+<h2>📲 下載成應用程式</h2>
+<p class="mdesc">把這個 HTML 安裝成應用程式後，桌面 / 主畫面會出現「RAG 智能助理」圖示，點開就是全螢幕 App，左上角會顯示 HTML 應用程式標記跟 RAG 智能標誌。</p>
+<div class="field"><label>方式一：一鍵安裝（支援的瀏覽器）</label><button class="btn-save" id="pwaInstallBtn" style="width:100%;background:var(--cyan);color:#031018;border:0;border-radius:10px;padding:12px;font-weight:800;min-height:44px">⬇ 立即安裝到裝置</button><small id="pwaHint">如果按鈕沒反應，請用下面的手動方式。</small></div>
+<div class="field"><label>手動安裝</label><small style="margin-top:0;font-size:13px;line-height:1.8">📱 iPhone / iPad：Safari 點「分享」→「加入主畫面」<br>🤖 Android：Chrome 右上角「⋮」→「安裝應用程式 / 加入主畫面」<br>💻 電腦：Chrome / Edge 網址列右側點安裝圖示，或選單 →「安裝 RAG 智能助理」</small></div>
+<div class="field"><label>方式二：下載 HTML 檔案</label><button id="dlHtmlBtn2" style="width:100%;background:#18202d;color:#fff;border:1px solid var(--border2);border-radius:10px;padding:12px;font-weight:800;min-height:44px">💾 下載 index.html 到裝置</button><small>下載的 HTML 檔案打開就能用；在支援的瀏覽器開啟後一樣可以再安裝成應用程式。</small></div>
+<div class="modal-actions"><button id="closeInstallBtn">關閉</button></div>
+</div>
+</div>
+
+<!-- SKILL MODAL：建立 / 管理自訂 SKILL -->
+<div class="overlay" id="skillOverlay">
+<div class="modal" role="dialog" aria-modal="true" aria-labelledby="skillTitle">
+<h2 id="skillTitle">⚡ 建立 SKILL</h2>
+<p class="mdesc">把你自己的 SKILL 貼進來，取一個名字、寫一句說明，按儲存就會記在這台裝置的瀏覽器裡。之後每次打開，在輸入框按下「/」就會出現你加入的 SKILL，點一下就能直接使用（AI 會照 SKILL 的內容來回答）。</p>
+<div class="field">
+<label for="skillNameInput">SKILL 名稱（斜線指令）</label>
+<input type="text" id="skillNameInput" placeholder="例如：寫作文、code-review、翻譯" autocomplete="off" spellcheck="false">
+<small>在輸入框打「/」加上這個名字就能找到它；名稱裡不要有空格。</small>
+</div>
+<div class="field">
+<label for="skillDescInput">說明（這個 SKILL 是做什麼的）</label>
+<input type="text" id="skillDescInput" placeholder="例如：幫我把文章改寫成小學生看得懂的版本" autocomplete="off">
+</div>
+<div class="field">
+<label for="skillBodyInput">SKILL 內容（貼上你的 SKILL）</label>
+<textarea class="mono" id="skillBodyInput" rows="8" placeholder="把你的 SKILL 全文貼在這裡，例如：&#10;你是一位作文老師。回答時請：&#10;1) 先給大綱 2) 再寫範例 3) 最後給修改建議……"></textarea>
+<small>這段內容會在你啟用這個 SKILL 時，一起送給 AI 當作工作指示。</small>
+</div>
+<div class="modal-actions">
+<button class="btn-save" id="saveSkillBtn">💾 儲存 SKILL</button>
+<button id="closeSkillBtn">關閉</button>
+</div>
+<div class="field" style="margin-top:18px">
+<label>我已加入的 SKILL</label>
+<div class="skill-list" id="skillList"></div>
+</div>
+</div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+"use strict";
+if(window.pdfjsLib){ pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";}
+
+var LS_KEY="rag_groq_api_key", LS_MODEL="rag_groq_model", LS_SET="rag_settings_v1";
+var state={
+apiKey: localStorage.getItem(LS_KEY)||"",
+model: localStorage.getItem(LS_MODEL)||"llama-3.3-70b-versatile",
+temperature:0.4, chunkSize:500, topK:4,
+docs:[], chunks:[], messages:[], busy:false, deferredPrompt:null,
+skills:[], activeSkill:null
+};
+var LS_SKILLS="rag_skills_v1";
+try{ var sk=JSON.parse(localStorage.getItem(LS_SKILLS)||"[]"); if(Array.isArray(sk)) state.skills=sk.filter(function(x){return x&&x.name&&x.body;}); }catch(e){}
+try{ var s=JSON.parse(localStorage.getItem(LS_SET)||"{}"); if(s.temperature!=null)state.temperature=s.temperature; if(s.chunkSize)state.chunkSize=s.chunkSize; if(s.topK)state.topK=s.topK;}catch(e){}
+var RETIRED_MODELS={"llama-3.3-70b-specdec":1,"mixtral-8x7b-32768":1,"gemma2-9b-it":1,"deepseek-r1-distill-llama-70b":1};
+if(RETIRED_MODELS[state.model]){ state.model="llama-3.3-70b-versatile"; try{localStorage.setItem(LS_MODEL,state.model);}catch(e){} }
+
+var $=function(id){return document.getElementById(id)};
+var els={input:$("input"),send:$("sendBtn"),count:$("charCount"),messages:$("messages"),welcome:$("welcome"),scroll:$("chatScroll"),
+fileInput:$("fileInput"),drop:$("dropzone"),fileList:$("fileList"),fileCount:$("fileCount"),
+statFiles:$("statFiles"),statChunks:$("statVectors")&&$("statChunks"),statVectors:$("statVectors"),
+modePill:$("modePill"),modeText:$("modeText"),modelName:$("modelName"),apiStatus:$("apiStatus"),
+overlay:$("settingsOverlay"),keyInput:$("apiKeyInput"),modelSelect:$("modelSelect"),temp:$("tempInput"),chunk:$("chunkInput"),topk:$("topkInput"),testResult:$("testResult"),
+installOverlay:$("installOverlay"),toast:$("toast"),sidebar:$("sidebar"),scrim:$("scrim"),hint:$("composerHint")};
+els.statChunks=$("statChunks");
+
+function toast(msg,ms){ els.toast.textContent=msg; els.toast.classList.add("show"); clearTimeout(toast._t); toast._t=setTimeout(function(){els.toast.classList.remove("show")},ms||2600);}
+function esc(t){ var d=document.createElement("div"); d.textContent=t==null?"":String(t); return d.innerHTML;}
+
+function refreshHeader(){
+els.modelName.textContent=state.model;
+var kb=state.docs.length>0;
+els.modePill.classList.toggle("kb",kb); var md=document.getElementById("modeDot"); if(md) md.classList.toggle("pdot-on",kb);
+els.modeText.textContent= kb? "📚 知識庫問答模式": "💬 直接對話模式";
+els.input.placeholder= kb? "針對已上傳文件提問... AI 會優先從文件中找答案": "輸入任何問題... 直接與 AI 對話";
+if(state.apiKey){
+els.apiStatus.className="api-status ok";
+els.apiStatus.textContent="✅ 已記住 Groq API Key（…"+state.apiKey.slice(-4)+"），打開就能直接使用。模型："+state.model;
+}else{
+els.apiStatus.className="api-status no";
+els.apiStatus.textContent="尚未設定 Groq API Key — 點右上角 ⚙️ 貼上 API，貼一次就會記住，之後打開直接使用。";
+}
+}
+function refreshStats(){
+els.fileCount.textContent=state.docs.length;
+els.statFiles.textContent=state.docs.length;
+els.statChunks.textContent=state.chunks.length;
+els.statVectors.textContent=state.chunks.length;
+if(!state.docs.length){ els.fileList.innerHTML='<div class="empty-note">尚未上傳任何文件，目前為直接對話模式</div>';}
+else{
+els.fileList.innerHTML=state.docs.map(function(d,i){
+return '<div class="file-item"><div class="fi-ic">'+(d.type==="PDF"?"📕":d.type==="JSON"?"🧾":d.type==="MD"?"📝":"📄")+'</div><div class="fi-main"><div class="fi-name" title="'+esc(d.name)+'">'+esc(d.name)+'</div><div class="fi-sub">'+d.type+' · '+d.chunks+' 區塊 · '+d.chars.toLocaleString()+' 字</div></div><button data-del="'+i+'" aria-label="移除文件">✕</button></div>';
+}).join("");
+Array.prototype.forEach.call(els.fileList.querySelectorAll("[data-del]"),function(b){ b.addEventListener("click",function(){ removeDoc(parseInt(b.getAttribute("data-del"),10));});});
+}
+refreshHeader();
+}
+function removeDoc(idx){
+var removed=state.docs.splice(idx,1)[0]; if(!removed) return;
+state.chunks=state.chunks.filter(function(c){return c.doc!==removed.name});
+refreshStats(); toast("已移除文件："+removed.name);
+}
+
+/* ---------- chunking + simple vector retrieval ---------- */
+function tokenize(text){
+var t=(text||"").toLowerCase(), tokens=[], i, ch;
+var words=t.match(/[a-z0-9_]+/g)||[]; tokens=tokens.concat(words);
+for(i=0;i<t.length;i++){ ch=t[i]; if(/[\u4e00-\u9fff]/.test(ch)){ tokens.push(ch); if(i+1<t.length&&/[\u4e00-\u9fff]/.test(t[i+1])) tokens.push(ch+t[i+1]);}}
+return tokens;
+}
+function vectorize(text){ var v={}, toks=tokenize(text); toks.forEach(function(w){v[w]=(v[w]||0)+1}); return v;}
+function cosine(a,b){ var dot=0,na=0,nb=0,k; for(k in a){na+=a[k]*a[k]; if(b[k])dot+=a[k]*b[k];} for(k in b){nb+=b[k]*b[k];} if(!na||!nb)return 0; return dot/(Math.sqrt(na)*Math.sqrt(nb));}
+function chunkText(text,size){
+size=size||state.chunkSize; var overlap=Math.floor(size*0.18), out=[], start=0, clean=(text||"").replace(/\r/g,"").replace(/\n{3,}/g,"\n\n").trim();
+while(start<clean.length){ var end=Math.min(clean.length,start+size); var slice=clean.slice(start,end); var cut=Math.max(slice.lastIndexOf("\n"),slice.lastIndexOf("。"),slice.lastIndexOf(". ")); if(end<clean.length&&cut>size*0.45){ slice=slice.slice(0,cut+1); end=start+cut+1;} if(slice.trim()) out.push(slice.trim()); if(end>=clean.length)break; start=Math.max(end-overlap,start+1);}
+return out;
+}
+function retrieve(query){
+if(!state.chunks.length) return [];
+var qv=vectorize(query);
+return state.chunks.map(function(c){ return {text:c.text,doc:c.doc,score:cosine(qv,c.vec)};}).filter(function(r){return r.score>0.015}).sort(function(a,b){return b.score-a.score}).slice(0,state.topK);
+}
+
+/* ---------- file handling ---------- */
+function readFileText(file){
+return new Promise(function(resolve,reject){
+var name=file.name.toLowerCase();
+if(name.endsWith(".pdf")){
+var fr=new FileReader();
+fr.onload=function(){
+try{
+pdfjsLib.getDocument({data:new Uint8Array(fr.result)}).promise.then(function(pdf){
+var pages=[], i;
+var chain=Promise.resolve();
+for(i=1;i<=pdf.numPages;i++){ (function(p){ chain=chain.then(function(){ return pdf.getPage(p).then(function(page){ return page.getTextContent().then(function(tc){ pages.push(tc.items.map(function(it){return it.str}).join(" "));});});});})(i);}
+chain.then(function(){ resolve(pages.join("\n"));}).catch(reject);
+}).catch(reject);
+}catch(e){ reject(e);}
+};
+fr.onerror=reject; fr.readAsArrayBuffer(file);
+}else{
+var r=new FileReader(); r.onload=function(){resolve(String(r.result||""))}; r.onerror=reject; r.readAsText(file);
+}
+});
+}
+function handleFiles(files){
+var list=Array.prototype.slice.call(files||[]).filter(function(f){return /\.(pdf|txt|md|json)$/i.test(f.name)});
+if(!list.length){ toast("請選擇 PDF / TXT / MD / JSON 檔案"); return;}
+var pending=list.length;
+list.forEach(function(file){
+toast("正在解析："+file.name);
+readFileText(file).then(function(text){
+if(!text||!text.trim()){ toast("⚠️ "+file.name+" 讀不到文字內容（可能是掃描圖片型 PDF）"); return;}
+var type=file.name.split(".").pop().toUpperCase();
+var chunks=chunkText(text,state.chunkSize);
+chunks.forEach(function(ct){ state.chunks.push({doc:file.name,text:ct,vec:vectorize(ct)});});
+state.docs.push({name:file.name,type:type,chunks:chunks.length,chars:text.length});
+toast("✅ 已加入知識庫："+file.name+"（"+chunks.length+" 區塊）");
+}).catch(function(e){ toast("⚠️ 解析失敗："+file.name);}).finally(function(){ pending--; if(pending<=0) refreshStats();});
+});
+}
+els.drop.addEventListener("click",function(){els.fileInput.click()});
+els.drop.addEventListener("keydown",function(e){if(e.key==="Enter"||e.key===" "){e.preventDefault();els.fileInput.click()}});
+els.fileInput.addEventListener("change",function(){ handleFiles(els.fileInput.files); els.fileInput.value="";});
+["dragenter","dragover"].forEach(function(ev){ els.drop.addEventListener(ev,function(e){e.preventDefault();els.drop.classList.add("drag")});});
+["dragleave","drop"].forEach(function(ev){ els.drop.addEventListener(ev,function(e){e.preventDefault();els.drop.classList.remove("drag")});});
+els.drop.addEventListener("drop",function(e){ handleFiles(e.dataTransfer.files);});
+document.addEventListener("dragover",function(e){e.preventDefault()});
+document.addEventListener("drop",function(e){e.preventDefault()});
+
+/* ---------- chat ---------- */
+function addMsg(role,html,isHtml){
+els.welcome.style.display="none"; els.messages.classList.add("show");
+var wrap=document.createElement("div"); wrap.className="msg "+role;
+wrap.innerHTML='<div class="avatar'+(role==="user"?" avatar-user":"")+'">'+(role==="user"?"🧑":"🧠")+'</div><div class="bubble'+(role==="user"?" bubble-user":"")+'">'+(isHtml?html:esc(html))+'</div>';
+els.messages.appendChild(wrap); els.scroll.scrollTop=els.scroll.scrollHeight; return wrap.querySelector(".bubble");
+}
+function buildMessages(userText,hits){
+var sys;
+if(hits&&hits.length){
+var ctx=hits.map(function(h,i){return "\n"+h.text}).join("\n\n---\n\n");
+sys="你是一個 RAG 智能助理。請優先根據下方「知識庫片段」回答問題，使用繁體中文。規則：1) 答案要引用片段內容，不要編造文件中沒有的資訊；2) 如果片段中沒有相關內容，必須明確說「知識庫中沒有找到相關內容」再用你的一般知識補充並標明那是一般知識；3) 回答清楚、有條理。\n\n知識庫片段：\n"+ctx;
+}else if(state.docs.length){
+sys="你是一個 RAG 智能助理，使用繁體中文回答。使用者已上傳文件，但這次問題在知識庫中沒有檢索到高度相關的片段。請先明確告知「知識庫中沒有找到直接相關的內容」，再用你的一般知識回答，並提醒使用者可以換個問法或上傳更多文件。";
+}else{
+sys="你是一個友善、專業的 RAG 智能助理，使用繁體中文回答問題，回答清楚、有條理，必要時用條列或範例說明。";
+}
+sys+="\n\n你也會幫忙寫程式：使用者請你寫程式時，請直接給出完整、可執行的程式碼，用 ```語言 標記包住程式碼區塊；如果是網頁，請給單一完整的 HTML 檔案（含 CSS 與 JavaScript），讓使用者可以一鍵預覽；寫完再用一兩句話說明程式在做什麼、怎麼改。";
+if(state.activeSkill){
+sys+="\n\n使用者已啟用 SKILL「"+state.activeSkill.name+"」（說明："+(state.activeSkill.desc||"無")+"）。請嚴格依照以下 SKILL 內容來完成使用者的要求：\n--- SKILL 開始 ---\n"+state.activeSkill.body+"\n--- SKILL 結束 ---";
+}
+var msgs=[{role:"system",content:sys}];
+state.messages.slice(-8).forEach(function(m){msgs.push(m)});
+msgs.push({role:"user",content:userText});
+return msgs;
+}
+/* ---------- Groq 連線：只直連 api.groq.com，網路層失敗時自動重試 ---------- */
+function fetchWithTimeout(url,opts,ms){
+var ctrl=("AbortController" in window)? new AbortController():null;
+var timer=null;
+var o={}; for(var k in opts) o[k]=opts[k];
+if(ctrl){ o.signal=ctrl.signal; timer=setTimeout(function(){ctrl.abort();},ms||60000);}
+return fetch(url,o).then(function(r){ if(timer)clearTimeout(timer); return r;},function(e){ if(timer)clearTimeout(timer); throw e;});
+}
+function apiFetch(path,opts){
+opts=opts||{};
+var headers={}; var k; for(k in (opts.headers||{})) headers[k]=opts.headers[k];
+headers["Authorization"]="Bearer "+state.apiKey;
+var o={method:opts.method||"GET",headers:headers};
+if(opts.body) o.body=opts.body;
+var url="https://api.groq.com/openai/v1"+path;
+var delays=[0,1200,3000];
+var i=0, lastErr=null;
+function next(){
+if(i>=delays.length) return Promise.reject(lastErr||new Error("Failed to fetch"));
+var wait=delays[i++];
+return new Promise(function(res){ setTimeout(res,wait); }).then(function(){
+return fetchWithTimeout(url,o,60000);
+}).catch(function(e){ lastErr=e; return next(); });
+}
+return next();
+}
+/* ---------- 模型清單：用 Key 向 Groq 查實際可用模型，避免選到已下架 / 無權限的模型 ---------- */
+var CHAT_MODEL_PREF=["openai/gpt-oss-120b","llama-3.3-70b-versatile","llama-3.1-8b-instant","openai/gpt-oss-20b","qwen/qwen3-32b","meta-llama/llama-4-scout-17b-16e-instruct","meta-llama/llama-4-maverick-17b-128e-instruct"];
+function isChatModel(id){ return !/whisper|orpheus|playai|text-to-speech|speech|guard|embedding|rerank/i.test(id||""); }
+function fetchAvailableModels(){
+return apiFetch("/models",{method:"GET"}).then(function(r){
+return r.text().then(function(txt){
+var data=null; try{ data=JSON.parse(txt);}catch(e){}
+if(!r.ok){ var err=new Error((data&&data.error&&data.error.message)||("HTTP "+r.status)); err.isApi=true; throw err;}
+return ((data&&data.data)||[]).map(function(m){return m&&m.id;}).filter(function(id){return !!id&&isChatModel(id);});
+});
+});
+}
+function pickModelFromList(ids){
+for(var i=0;i<CHAT_MODEL_PREF.length;i++){ if(ids.indexOf(CHAT_MODEL_PREF[i])>=0) return CHAT_MODEL_PREF[i]; }
+return ids.length? ids[0]: null;
+}
+function sortModels(ids){
+var pref=CHAT_MODEL_PREF.filter(function(id){return ids.indexOf(id)>=0;});
+var rest=ids.filter(function(id){return CHAT_MODEL_PREF.indexOf(id)<0;}).sort();
+return pref.concat(rest);
+}
+function fillModelSelect(ids){
+els.modelSelect.innerHTML=sortModels(ids).map(function(id){return '<option value="'+esc(id)+'">'+esc(id)+"</option>";}).join("");
+}
+/* 查詢可用模型並更新選單；若目前模型不在清單中，自動換成可用模型並記住。回傳 {ids, switched} */
+function syncModels(opts){
+opts=opts||{};
+if(!state.apiKey) return Promise.resolve(null);
+return fetchAvailableModels().then(function(ids){
+if(!ids.length) return {ids:ids,switched:null};
+fillModelSelect(ids);
+var switched=null;
+if(ids.indexOf(state.model)<0){
+var pick=pickModelFromList(ids);
+if(pick&&pick!==state.model){ switched=pick; state.model=pick; try{localStorage.setItem(LS_MODEL,pick);}catch(e){} refreshHeader(); }
+}
+els.modelSelect.value=state.model;
+return {ids:ids,switched:switched};
+}).catch(function(e){ if(opts.silent) return null; throw e; });
+}
+function callGroq(messages){
+return apiFetch("/chat/completions",{
+method:"POST",
+headers:{"Content-Type":"application/json"},
+body:JSON.stringify({model:state.model,messages:messages,temperature:state.temperature,max_tokens:1800})
+}).then(function(r){
+return r.text().then(function(txt){
+var data=null; try{ data=JSON.parse(txt);}catch(e){}
+if(!r.ok){ var m=(data&&data.error&&data.error.message)||("HTTP "+r.status+(txt? "："+txt.slice(0,160):"")); var err=new Error(m); err.isApi=true; throw err;}
+if(!data||!data.choices||!data.choices[0]||!data.choices[0].message) throw new Error("Groq 回應格式異常，請再試一次。");
+return data.choices[0].message.content||"（沒有回應內容）";
+});
+});
+}
+function isModelError(err){
+var m=(err&&err.message)||"";
+return !!(err&&err.isApi&&/model/i.test(m)&&/(does not exist|not found|no access|not have access|decommission|deprecated|invalid)/i.test(m));
+}
+/* 送出對話；若 Groq 回報模型不可用，自動查可用模型、換一個再重送一次 */
+function callGroqAuto(messages){
+return callGroq(messages).then(function(ans){ return {answer:ans}; }).catch(function(err){
+if(!isModelError(err)) throw err;
+return fetchAvailableModels().then(function(ids){
+var others=ids.filter(function(id){return id!==state.model;});
+var pick=pickModelFromList(others)||pickModelFromList(ids);
+if(!pick||pick===state.model) throw err;
+var old=state.model;
+state.model=pick; try{localStorage.setItem(LS_MODEL,pick);}catch(e){}
+fillModelSelect(ids); els.modelSelect.value=pick; refreshHeader();
+return callGroq(messages).then(function(ans){ return {answer:ans,switchedFrom:old,switchedTo:pick}; });
+}).catch(function(){ throw err; });
+});
+}
+/* ---------- 回答渲染：把 ```程式碼區塊 變成可預覽 / 可複製的程式碼框 ---------- */
+function renderAnswer(text){
+var parts=String(text||"").split(/```(\w*)\n?/), out=[], i;
+out.push(esc(parts[0]||""));
+for(i=1;i+1<parts.length;i+=4){
+var lang=(parts[i]||"code").toLowerCase(), code=parts[i+1]||"";
+out.push('<div class="code-block"><div class="cb-head"><b>'+esc(lang)+'</b><span class="sp"></span>'+(lang==="html"||lang==="htm"? '<button data-act="preview">▶ 預覽</button>':"")+'<button data-act="edit">開啟編輯</button><button data-act="copy">複製</button></div><pre>'+esc(code.replace(/\n$/,""))+"</pre></div>");
+if(parts[i+3]) out.push(esc(parts[i+3]));
+}
+return out.join("");
+}
+function bindCodeButtons(bubble){
+Array.prototype.forEach.call(bubble.querySelectorAll(".code-block"),function(block){
+var pre=block.querySelector("pre"); if(!pre) return;
+var code=pre.textContent;
+Array.prototype.forEach.call(block.querySelectorAll("button[data-act]"),function(btn){
+btn.addEventListener("click",function(){
+var act=btn.getAttribute("data-act");
+if(act==="copy"){ copyText(code); }
+else{ openCodeStudio(code, act==="preview"); }
+});
+});
+});
+}
+function copyText(t){
+if(navigator.clipboard&&navigator.clipboard.writeText){ navigator.clipboard.writeText(t).then(function(){toast("✅ 程式碼已複製")},function(){toast("複製失敗，請手動選取程式碼")}); }
+else{ toast("這個瀏覽器不支援一鍵複製，請手動選取程式碼"); }
+}
+
+/* ---------- 程式工作室：左邊編輯、右邊預覽 ---------- */
+var csEditor=$("codeEditor"), csFrame=$("previewFrame");
+var SAMPLE_HTML='<!doctype html>\n<html lang="zh-Hant">\n<head><meta charset="utf-8"><title>我的第一個網頁</title>\n<style>body{font-family:sans-serif;text-align:center;padding:40px;background:#fdf6e3}button{font-size:18px;padding:10px 22px;border-radius:10px;border:0;background:#00a8cc;color:#fff;cursor:pointer}</style></head>\n<body>\n<h1>哈囉！這是即時預覽 👋</h1>\n<p>在左邊改這段程式碼，按「執行預覽」就會變。</p>\n<button onclick="document.getElementById(\'n\').textContent=Number(document.getElementById(\'n\').textContent)+1">點我 +1</button>\n<p>已點擊：<b id="n">0</b> 次</p>\n</body></html>';
+csEditor.value=SAMPLE_HTML;
+function runPreview(){ try{ csFrame.srcdoc=csEditor.value; }catch(e){} }
+function showCsPane(preview){
+$("tabCode").classList.toggle("on",!preview); $("tabPreview").classList.toggle("on",preview);
+$("paneCode").classList.toggle("hide",preview); $("panePreview").classList.toggle("hide",!preview);
+if(preview) runPreview();
+}
+function openCodeStudio(code,preview){
+document.body.classList.add("code-on"); $("codeModeBtn").classList.add("on");
+if(code!=null) csEditor.value=code;
+showCsPane(!!preview);
+if(preview) runPreview();
+}
+function closeCodeStudio(){ document.body.classList.remove("code-on"); $("codeModeBtn").classList.remove("on"); }
+$("codeModeBtn").addEventListener("click",function(){ document.body.classList.contains("code-on")? closeCodeStudio(): openCodeStudio(null,false); });
+$("csCloseBtn").addEventListener("click",closeCodeStudio);
+$("csRunBtn").addEventListener("click",function(){ showCsPane(true); });
+$("tabCode").addEventListener("click",function(){ showCsPane(false); });
+$("tabPreview").addEventListener("click",function(){ showCsPane(true); });
+$("csCopyBtn").addEventListener("click",function(){ copyText(csEditor.value); });
+
+/* ---------- SKILL：建立、儲存、斜線選單 ---------- */
+function saveSkills(){ try{ localStorage.setItem(LS_SKILLS,JSON.stringify(state.skills)); }catch(e){} }
+function setActiveSkill(skill){
+state.activeSkill=skill;
+var bar=$("activeSkillBar");
+if(skill){ $("activeSkillName").textContent="/"+skill.name; $("activeSkillDesc").textContent=skill.desc||""; bar.classList.add("show"); }
+else{ bar.classList.remove("show"); }
+}
+$("clearSkillBtn").addEventListener("click",function(){ setActiveSkill(null); toast("已停用 SKILL"); els.input.focus(); });
+function renderSkillList(){
+var box=$("skillList");
+if(!state.skills.length){ box.innerHTML='<div class="empty-note">還沒有加入任何 SKILL。在上面貼上你的 SKILL、取名字、按儲存，這裡就會出現。</div>'; return; }
+box.innerHTML=state.skills.map(function(s,i){
+return '<div class="skill-row"><div class="sm-ic">⚡</div><div class="sm-main"><div class="sm-name">/'+esc(s.name)+'</div><div class="sm-desc" style="white-space:normal">'+esc(s.desc||"（沒有說明）")+'</div></div><button data-use="'+i+'">使用</button><button class="del" data-del-skill="'+i+'">刪除</button></div>';
+}).join("");
+Array.prototype.forEach.call(box.querySelectorAll("[data-use]"),function(b){ b.addEventListener("click",function(){ var s=state.skills[parseInt(b.getAttribute("data-use"),10)]; setActiveSkill(s); closeSkillModal(); toast("⚡ 已啟用 SKILL：/"+s.name+"，直接輸入你的要求送出即可"); els.input.focus(); });});
+Array.prototype.forEach.call(box.querySelectorAll("[data-del-skill]"),function(b){ b.addEventListener("click",function(){ var s=state.skills.splice(parseInt(b.getAttribute("data-del-skill"),10),1)[0]; if(state.activeSkill&&s&&state.activeSkill.name===s.name) setActiveSkill(null); saveSkills(); renderSkillList(); toast("已刪除 SKILL：/"+(s?s.name:"")); });});
+}
+function openSkillModal(){ renderSkillList(); $("skillOverlay").classList.add("open"); setTimeout(function(){$("skillNameInput").focus()},50); }
+function closeSkillModal(){ $("skillOverlay").classList.remove("open"); }
+$("skillBtn").addEventListener("click",openSkillModal);
+$("closeSkillBtn").addEventListener("click",closeSkillModal);
+$("skillOverlay").addEventListener("click",function(e){ if(e.target===$("skillOverlay")) closeSkillModal(); });
+$("saveSkillBtn").addEventListener("click",function(){
+var name=$("skillNameInput").value.trim().replace(/^\/+/,"").replace(/\s+/g,"-");
+var desc=$("skillDescInput").value.trim();
+var body=$("skillBodyInput").value.trim();
+if(!name){ toast("請先幫 SKILL 取一個名字"); $("skillNameInput").focus(); return; }
+if(!body){ toast("請先貼上 SKILL 的內容"); $("skillBodyInput").focus(); return; }
+var existing=-1, i;
+for(i=0;i<state.skills.length;i++){ if(state.skills[i].name.toLowerCase()===name.toLowerCase()) existing=i; }
+var skill={name:name,desc:desc,body:body};
+if(existing>=0){ state.skills[existing]=skill; toast("✅ SKILL /"+name+" 已更新並記住"); }
+else{ state.skills.push(skill); toast("✅ SKILL /"+name+" 已儲存！之後按 / 就能直接使用"); }
+saveSkills(); renderSkillList();
+$("skillNameInput").value=""; $("skillDescInput").value=""; $("skillBodyInput").value="";
+setActiveSkill(skill);
+});
+
+/* 斜線選單：在輸入框打 / 時跳出 */
+var slashMenu=$("slashMenu"), slashItems=[], slashSel=0;
+function closeSlash(){ slashMenu.classList.remove("open"); slashItems=[]; }
+function slashQuery(){
+var v=els.input.value;
+if(v.charAt(0)!=="/") return null;
+var rest=v.slice(1);
+if(/[\n]/.test(rest)) return null;
+var sp=rest.indexOf(" ");
+return sp<0? rest: null;
+}
+function renderSlash(){
+var q=slashQuery();
+if(q===null){ closeSlash(); return; }
+var ql=q.toLowerCase();
+var matched=state.skills.filter(function(s){ return s.name.toLowerCase().indexOf(ql)>=0||(s.desc||"").toLowerCase().indexOf(ql)>=0; });
+slashItems=matched.map(function(s){return {type:"skill",skill:s};});
+slashItems.push({type:"create"});
+if(slashSel>=slashItems.length) slashSel=0;
+var html='<div class="sm-head">⚡ SKILL — 用 ↑ ↓ 選擇、Enter 確認、Esc 關閉</div><div class="sm-list">';
+if(!matched.length&&q){ html+='<div class="sm-empty">還沒有符合「/'+esc(q)+'」的 SKILL，可以在下面建立一個。</div>'; }
+slashItems.forEach(function(it,i){
+if(it.type==="create"){ html+='<button class="sm-item create'+(i===slashSel?" sel":"")+'" data-sm="'+i+'"><span class="sm-ic">＋</span><span class="sm-main"><span class="sm-name">建立 SKILL</span><div class="sm-desc">貼上你自己的 SKILL、寫說明、取名字，儲存後按 / 就能用</div></span></button>'; }
+else{ html+='<button class="sm-item'+(i===slashSel?" sel":"")+'" data-sm="'+i+'"><span class="sm-ic">⚡</span><span class="sm-main"><span class="sm-name">/'+esc(it.skill.name)+'</span><div class="sm-desc">'+esc(it.skill.desc||"")+'</div></span></button>'; }
+});
+html+="</div>";
+slashMenu.innerHTML=html; slashMenu.classList.add("open");
+Array.prototype.forEach.call(slashMenu.querySelectorAll("[data-sm]"),function(b){
+b.addEventListener("mousedown",function(e){ e.preventDefault(); pickSlash(parseInt(b.getAttribute("data-sm"),10)); });
+});
+}
+function pickSlash(i){
+var it=slashItems[i]; if(!it) return;
+closeSlash();
+if(it.type==="create"){ els.input.value=""; els.count.textContent="0"; autoGrow(); openSkillModal(); return; }
+setActiveSkill(it.skill);
+els.input.value=""; els.count.textContent="0"; autoGrow();
+toast("⚡ 已啟用 SKILL：/"+it.skill.name+" — 直接輸入你的要求再送出");
+els.input.focus();
+}
+els.input.addEventListener("input",renderSlash);
+els.input.addEventListener("keydown",function(e){
+if(!slashMenu.classList.contains("open")) return;
+if(e.key==="ArrowDown"){ e.preventDefault(); slashSel=Math.min(slashItems.length-1,slashSel+1); renderSlash(); }
+else if(e.key==="ArrowUp"){ e.preventDefault(); slashSel=Math.max(0,slashSel-1); renderSlash(); }
+else if(e.key==="Enter"&&!e.shiftKey){ e.preventDefault(); pickSlash(slashSel); }
+else if(e.key==="Escape"){ closeSlash(); }
+});
+document.addEventListener("click",function(e){ if(slashMenu.classList.contains("open")&&!slashMenu.contains(e.target)&&e.target!==els.input) closeSlash(); });
+
+function send(text){
+var q=(text!=null?text:els.input.value).trim(); if(!q||state.busy) return;
+/* 直接打 /SKILL名稱 要求 也能啟用 */
+if(q.charAt(0)==="/"){
+var m=q.slice(1).match(/^(\S+)\s*([\s\S]*)$/);
+if(m){ for(var si=0;si<state.skills.length;si++){ if(state.skills[si].name.toLowerCase()===m[1].toLowerCase()){ setActiveSkill(state.skills[si]); q=(m[2]||"").trim(); if(!q){ toast("⚡ 已啟用 SKILL：/"+state.skills[si].name+"，請接著輸入你的要求"); els.input.value=""; els.count.textContent="0"; autoGrow(); return; } break; } } }
+}
+closeSlash();
+if(!state.apiKey){ openSettings(); toast("請先貼上 Groq API Key，儲存後就會記住，之後直接使用"); return;}
+els.input.value=""; els.count.textContent="0"; autoGrow();
+addMsg("user",q);
+var hits=retrieve(q);
+var bubble=addMsg("assistant",'<span class="typing"><i></i><i></i><i></i></span>',true);
+state.busy=true; els.send.disabled=true;
+callGroqAuto(buildMessages(q,hits)).then(function(res){
+var answer=res.answer;
+var html=renderAnswer(answer);
+if(res.switchedTo){ html+='<div class="src-box">🔄 原模型「'+esc(res.switchedFrom)+'」已被 Groq 下架或你的 Key 沒有權限，已自動切換為可用模型「'+esc(res.switchedTo)+'」並完成回答，之後會直接用新模型。</div>';}
+if(state.docs.length){
+if(hits.length){ html+='<div class="src-box">📚 <b>有相關內容</b> — 參考了 '+hits.length+' 個知識庫片段：'+hits.map(function(h){return esc(h.doc)+"（"+(h.score*100).toFixed(0)+"%）"}).join("、")+'</div>';}
+else{ html+='<div class="src-box">📭 <b>知識庫中沒有找到直接相關內容</b> — 以上為 AI 一般知識回答</div>';}
+}
+bubble.innerHTML=html;
+bindCodeButtons(bubble);
+state.messages.push({role:"user",content:q},{role:"assistant",content:answer});
+}).catch(function(err){
+var em=esc((err&&err.message)||err);
+if(err&&isModelError(err)){
+bubble.innerHTML="⚠️ 模型不可用："+em+"<br><br>Groq 回報這個模型不存在或你的 Key 沒有使用權限，自動查詢後也找不到其他可用模型。請到右上角 ⚙️ 按「測試連線」確認這個 Key 的狀態，或到 Groq 後台換一組新的 API Key 再試。";
+}else if(err&&err.isApi){
+bubble.innerHTML="⚠️ Groq API 回傳錯誤："+em+"<br><br>這代表連線是通的，問題在 Key、模型或額度：請確認 API Key 正確、到右上角 ⚙️ 換一個模型，或確認 Groq 額度是否用完。";
+}else if(err&&err.name==="AbortError"){
+bubble.innerHTML="⚠️ 連線逾時：Groq 太久沒有回應，請稍後再送出一次。";
+}else{
+bubble.innerHTML="⚠️ 連線失敗（Failed to fetch）：已自動重試 3 次仍連不上 Groq，通常是這個 App 的內建瀏覽器或目前網路擋住了連向 Groq 的請求，不是 API Key 的問題。<br><br>可以試試：<br>1) 點右上角 💾 下載 HTML 檔案，用 Chrome / Safari 瀏覽器打開來用（最推薦，瀏覽器不會擋這條連線）<br>2) 換一個網路（關掉 VPN、改用手機網路或 Wi-Fi）<br>3) 到右上角 ⚙️ 設定按「測試連線」，確認這個環境能不能連上 Groq<br><br>原始錯誤："+em;
+}
+}).finally(function(){ state.busy=false; els.send.disabled=false; els.scroll.scrollTop=els.scroll.scrollHeight; els.input.focus();});
+}
+els.send.addEventListener("click",function(){send()});
+els.input.addEventListener("keydown",function(e){ if(e.key==="Enter"&&!e.shiftKey){ e.preventDefault(); send();}});
+function autoGrow(){ els.input.style.height="auto"; els.input.style.height=Math.min(120,els.input.scrollHeight)+"px";}
+els.input.addEventListener("input",function(){ els.count.textContent=els.input.value.length; autoGrow();});
+Array.prototype.forEach.call(document.querySelectorAll(".chip"),function(c){ c.addEventListener("click",function(){ els.input.value=c.textContent.trim(); els.count.textContent=els.input.value.length; autoGrow(); send();});});
+$("clearBtn").addEventListener("click",function(){ state.messages=[]; els.messages.innerHTML=""; els.messages.classList.remove("show"); els.welcome.style.display=""; toast("對話已清除（知識庫文件保留）");});
+
+/* ---------- settings ---------- */
+function openSettings(){ els.keyInput.value=state.apiKey; els.modelSelect.value=state.model; els.temp.value=state.temperature; els.chunk.value=state.chunkSize; els.topk.value=state.topK; els.testResult.textContent=""; els.overlay.classList.add("open"); setTimeout(function(){els.keyInput.focus()},50); if(state.apiKey){ syncModels({silent:true}); } }
+function closeSettings(){ els.overlay.classList.remove("open");}
+$("settingsBtn").addEventListener("click",openSettings);
+$("sideSettingsBtn").addEventListener("click",function(){ openSettings(); closeSidebarMobile();});
+$("modelPill").addEventListener("click",openSettings);
+$("closeSettingsBtn").addEventListener("click",closeSettings);
+els.overlay.addEventListener("click",function(e){ if(e.target===els.overlay) closeSettings();});
+$("saveSettingsBtn").addEventListener("click",function(){
+var key=els.keyInput.value.trim();
+state.apiKey=key; state.model=els.modelSelect.value;
+state.temperature=Math.min(1,Math.max(0,parseFloat(els.temp.value)||0.4));
+state.chunkSize=Math.min(1500,Math.max(200,parseInt(els.chunk.value,10)||500));
+state.topK=Math.min(10,Math.max(1,parseInt(els.topk.value,10)||4));
+if(key){ localStorage.setItem(LS_KEY,key);} else { localStorage.removeItem(LS_KEY);}
+localStorage.setItem(LS_MODEL,state.model);
+localStorage.setItem(LS_SET,JSON.stringify({temperature:state.temperature,chunkSize:state.chunkSize,topK:state.topK}));
+refreshStats(); closeSettings();
+toast(key? "✅ API Key 已記住！之後打開直接使用": "已儲存設定（尚未填 API Key）");
+if(key){ syncModels({silent:true}).then(function(res){ if(res&&res.switched){ toast("ℹ️ 你選的模型不可用，已自動改成可用模型："+res.switched,4200); } }); }
+});
+$("forgetApiBtn").addEventListener("click",function(){ state.apiKey=""; els.keyInput.value=""; localStorage.removeItem(LS_KEY); refreshStats(); toast("已忘記 API Key，下次使用需要重新貼上");});
+$("testApiBtn").addEventListener("click",function(){
+var key=els.keyInput.value.trim(); if(!key){ els.testResult.textContent="請先貼上 API Key 再測試。"; return;}
+var oldKey=state.apiKey;
+var chosen=els.modelSelect.value||state.model;
+state.apiKey=key;
+els.testResult.textContent="測試中…正在連線 Groq API 並查詢這個 Key 可用的模型";
+fetchAvailableModels().then(function(ids){
+state.apiKey=oldKey;
+if(!ids.length){ els.testResult.textContent="⚠️ 連線成功，但這個 Key 查不到任何可用的對話模型，請確認 Key 是否正確、帳號是否已啟用。"; return;}
+fillModelSelect(ids);
+if(ids.indexOf(chosen)<0){
+var pick=pickModelFromList(ids);
+els.modelSelect.value=pick;
+els.testResult.textContent="✅ 連線成功，但你選的模型「"+chosen+"」這個 Key 不能用（已被 Groq 下架或沒有權限，這就是之前問問題失敗的原因）。已自動改選可用模型「"+pick+"」，按「儲存並記住」就能開始使用。";
+}else{
+els.modelSelect.value=chosen;
+els.testResult.textContent="✅ 連線成功！模型「"+chosen+"」可以使用（共查到 "+ids.length+" 個可用模型），按「儲存並記住」即可。";
+}
+}).catch(function(e){
+state.apiKey=oldKey;
+els.testResult.textContent= (e&&e.isApi)? "❌ Groq 回傳錯誤（"+e.message+"）：連線是通的，請確認 Key 是否正確。": "❌ 連線失敗（"+((e&&e.message)||e)+"）：這個環境連不上 Groq，通常是 App 內建瀏覽器或網路擋住。請換網路、關閉 VPN / 廣告阻擋，或下載 HTML 後用 Chrome / Safari 開啟再試。";
+});
+});
+
+/* ---------- PWA install + download HTML ---------- */
+var manifest={
+name:"RAG 智能助理", short_name:"RAG 智能", start_url:".", scope:".", display:"standalone",
+background_color:"#0b0e13", theme_color:"#0b0e13", description:"RAG 智能助理 — 上傳文件作為知識庫精準問答",
+icons:[{src:"data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='20' fill='%230b0e13'/><text x='50' y='68' font-size='52' text-anchor='middle'>🧠</text></svg>",sizes:"512x512",type:"image/svg+xml",purpose:"any"}]
+};
+try{ var murl=URL.createObjectURL(new Blob([JSON.stringify(manifest)],{type:"application/json"})); var link=document.createElement("link"); link.rel="manifest"; link.href=murl; document.head.appendChild(link);}catch(e){}
+window.addEventListener("beforeinstallprompt",function(e){ e.preventDefault(); state.deferredPrompt=e;});
+function openInstall(){ els.installOverlay.classList.add("open");}
+function closeInstall(){ els.installOverlay.classList.remove("open");}
+$("installBtn").addEventListener("click",openInstall);
+$("sideInstallBtn").addEventListener("click",function(){ openInstall(); closeSidebarMobile();});
+$("closeInstallBtn").addEventListener("click",closeInstall);
+els.installOverlay.addEventListener("click",function(e){ if(e.target===els.installOverlay) closeInstall();});
+$("pwaInstallBtn").addEventListener("click",function(){
+if(state.deferredPrompt){ state.deferredPrompt["prompt"](); state.deferredPrompt.userChoice.then(function(c){ toast(c.outcome==="accepted"?"✅ 已開始安裝，圖示會出現在主畫面 / 桌面":"已取消安裝"); state.deferredPrompt=null;});}
+else{ toast("這個瀏覽器沒有跳出一鍵安裝，請看下方手動安裝步驟"); $("pwaHint").textContent="提示：請用 Chrome / Edge / Safari 開啟本頁，再依下方手動步驟加入主畫面。";}
+});
+function downloadHTML(){
+var html="<!doctype html>\n"+document.documentElement.outerHTML;
+var url=URL.createObjectURL(new Blob([html],{type:"text/html;charset=utf-8"}));
+var a=document.createElement("a"); a.href=url; a.download="RAG智能助理.html"; document.body.appendChild(a); a.click(); a.remove();
+setTimeout(function(){URL.revokeObjectURL(url)},2000); toast("✅ HTML 檔案已下載，打開就能使用");
+}
+$("downloadHtmlBtn").addEventListener("click",downloadHTML);
+$("dlHtmlBtn2").addEventListener("click",downloadHTML);
+
+/* ---------- sidebar mobile ---------- */
+function closeSidebarMobile(){ els.sidebar.classList.remove("open"); els.scrim.classList.remove("show");}
+$("menuBtn").addEventListener("click",function(){ els.sidebar.classList.add("open"); els.scrim.classList.add("show");});
+$("collapseBtn").addEventListener("click",closeSidebarMobile);
+els.scrim.addEventListener("click",closeSidebarMobile);
+
+refreshStats(); autoGrow();
+if(!state.apiKey){ setTimeout(function(){ toast("歡迎使用 RAG 智能助理 — 先點右上角 ⚙️ 貼上 Groq API Key，記住後就能直接對話",4200);},600);}
+else{ syncModels({silent:true}).then(function(res){ if(res&&res.switched){ toast("ℹ️ 原模型已被 Groq 下架或你的 Key 沒有權限，已自動切換為可用模型："+res.switched+"，可以直接提問",4600); } }); }
+})();
+</script>
+</body>
+</html>
